@@ -65,6 +65,16 @@ copy into its own profile — no folder to keep. On **Windows / macOS** Chrome o
 files from the Chrome Web Store (or via enterprise policy); there, use **Load unpacked** and
 keep the extracted folder somewhere permanent (e.g. `~/ai-panes`).
 
+On **Microsoft Edge (Windows/macOS)** CRX works, but with two gotchas:
+
+- Edge / Chrome **delete a .crx download** and show `CRX_REQUIRED_PROOF_MISSING` when the
+  browser itself downloaded the file (browsers only keep Web-Store-signed packages). Download
+  `ai-panes-crx-<version>.zip` from the release instead, extract `ai-panes.crx`, then drag it
+  onto `edge://extensions` with **Developer mode ON**.
+- With Developer mode ON, Edge shows a "not from Edge Add-ons" warning — accept it. If Edge
+  still refuses, add the extension ID to `ExtensionInstallAllowlist` under
+  `HKLM\SOFTWARE\Policies\Microsoft\Edge` (or `HKCU`), restart Edge, then drag it in.
+
 The CRX does not carry an `update_url`, so Chrome won't silently auto-upgrade it — use
 *Check for updates* in the gear panel and re-install the new `.crx` (drag it in).
 
