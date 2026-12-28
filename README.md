@@ -57,6 +57,17 @@ new release.
 > AI Panes as a new extension once. Remove the old entry after loading 0.4.0; from then on
 > the ID is stable forever.
 
+## Prebuilt CRX package
+
+Every release also ships a signed `.crx` (same pinned key → same ID). On **Linux / ChromeOS**
+you can drag the `.crx` onto `chrome://extensions` (Developer mode on) and Chrome installs a
+copy into its own profile — no folder to keep. On **Windows / macOS** Chrome only installs CRX
+files from the Chrome Web Store (or via enterprise policy); there, use **Load unpacked** and
+keep the extracted folder somewhere permanent (e.g. `~/ai-panes`).
+
+The CRX does not carry an `update_url`, so Chrome won't silently auto-upgrade it — use
+*Check for updates* in the gear panel and re-install the new `.crx` (drag it in).
+
 ## How it works
 
 Most AI sites send `X-Frame-Options` / `Content-Security-Policy` headers that forbid being
