@@ -9,7 +9,7 @@ site sits in each pane, switch layout, or turn on an optional prompt-broadcast b
 
 ## What you get
 
-- **4 panes, defaults:** Claude · Copilot · Gemini · Meta AI
+- **4 panes, defaults:** Claude · ChatGPT · Gemini · Meta AI
 - **Zero chrome per pane:** pure edge-to-edge iframes, no headers or bars
 - **Drag the dividers** between columns to resize them (sizes are remembered)
 - **Floating gear (bottom-right)** opens the settings drawer:
@@ -18,6 +18,8 @@ site sits in each pane, switch layout, or turn on an optional prompt-broadcast b
   - layout: **1 × 4** columns or **2 × 2** grid
   - **Prompt broadcast bar** (off by default) — type once, send to every pane; attach files too
   - *Reload all panes* / *Reset to defaults*
+- **Update check** — asks GitHub Releases once every 6 h (and on demand via *Check for updates*);
+  if a newer version exists the gear gets a dot and the panel shows a download link
 - **No account, no server, no analytics** — everything runs locally in the extension.
 
 ## Install (unpacked, Chrome 137+)

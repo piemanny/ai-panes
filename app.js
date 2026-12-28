@@ -23,10 +23,13 @@ const SERVICES = {
   google:     { name: 'Google',    url: 'https://www.google.com/webhp' },
 };
 
-const DEFAULT_PANE_IDS = ['claude', 'copilot', 'gemini', 'meta'];
+const DEFAULT_PANE_IDS = ['claude', 'chatgpt', 'gemini', 'meta'];
+
+const STATE_VERSION = 2;
 
 function defaultState() {
   return {
+    version: STATE_VERSION,
     panes: DEFAULT_PANE_IDS.map((id) => ({ id })),
     layout: 'columns',
     promptBar: false,
@@ -52,6 +55,7 @@ const attachBtn = document.getElementById('attachBtn');
 const fileInput = document.getElementById('fileInput');
 const sendBtn = document.getElementById('sendBtn');
 const versionLabel = document.getElementById('versionLabel');
+const checkUpdateBtn = document.getElementById('checkUpdateBtn');
 
 const paneEls = [];
 const dividerEls = [];
@@ -70,8 +74,17 @@ function normalizeState(raw) {
   const zoom = Array.isArray(raw.zoom) && raw.zoom.length === 4
     ? raw.zoom.map((n) => (typeof n === 'number' && n >= 0.5 && n <= 2 ? n : 1))
     : [1, 1, 1, 1];
+  const outPanes = panes.map((p) => (p && p.id === 'custom' ? { id: 'custom', url: String(p.url || '') } : { id: p && SERVICES[p.id] ? p.id : 'claude' }));
+
+  // v1 -> v2: the default pane set changed (copilot -> chatgpt in pane 2).
+  // Migrate only if the saved panes are still exactly the old untouched defaults.
+  if ((raw.version || 1) < STATE_VERSION && outPanes.map((p) => p.id).join(',') === 'claude,copilot,gemini,meta') {
+    outPanes[1] = { id: 'chatgpt' };
+  }
+
   return {
-    panes: panes.map((p) => (p && p.id === 'custom' ? { id: 'custom', url: String(p.url || '') } : { id: p && SERVICES[p.id] ? p.id : 'claude' })),
+    version: STATE_VERSION,
+    panes: outPanes,
     layout: raw.layout === 'grid' ? 'grid' : 'columns',
     promptBar: !!raw.promptBar,
     sizes,
@@ -132,8 +145,9 @@ function buildPane(slot) {
   const wrap = el('div', 'frame-wrap');
 
   const iframe = document.createElement('iframe');
+  // `allow` already includes fullscreen; setting the legacy allowfullscreen
+  // attribute as well makes Chrome warn that `allow` takes precedence.
   iframe.setAttribute('allow', 'clipboard-read; clipboard-write; microphone; camera; autoplay; fullscreen');
-  iframe.setAttribute('allowfullscreen', '');
   iframe.title = '';
 
   wrap.appendChild(iframe);
@@ -452,6 +466,8 @@ function wireEvents() {
     }
   });
 
+  checkUpdateBtn.addEventListener('click', () => checkForUpdates(true));
+
   resetBtn.addEventListener('click', () => {
     state = defaultState();
     saveState();
@@ -474,6 +490,100 @@ function wireEvents() {
   });
 }
 
+/* ---------- update check (GitHub releases) ---------- */
+
+const REPO = 'piemanny/ai-panes';
+const UPDATE_CACHE_KEY = 'updateCheck';
+const UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000; // check GitHub at most every 6 h
+
+function cmpVersion(a, b) {
+  const pa = String(a || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d !== 0) return d > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+function currentVersion() {
+  try { return chrome.runtime.getManifest().version; } catch { return '0.0.0'; }
+}
+
+async function fetchLatestRelease() {
+  const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
+    headers: { Accept: 'application/vnd.github+json' },
+    cache: 'no-store',
+  });
+  if (!res.ok) throw new Error(`GitHub HTTP ${res.status}`);
+  const rel = await res.json();
+  const zip = (rel.assets || []).find((a) => /\.zip$/i.test(a.name));
+  return {
+    version: String(rel.tag_name || '').replace(/^v/i, ''),
+    page: rel.html_url,
+    zip: zip ? zip.browser_download_url : null,
+  };
+}
+
+function renderUpdateStatus(latest, { manual } = {}) {
+  const elStatus = document.getElementById('updateStatus');
+  if (!elStatus) return;
+  const cur = currentVersion();
+
+  if (latest && cmpVersion(latest.version, cur) > 0) {
+    elStatus.hidden = false;
+    elStatus.textContent = '';
+    elStatus.append(`Update available: v${latest.version} (you have v${cur}) — `);
+    const dl = document.createElement('a');
+    dl.href = latest.zip || latest.page;
+    dl.target = '_blank';
+    dl.rel = 'noopener';
+    dl.textContent = 'Download zip';
+    const notes = document.createElement('a');
+    notes.href = latest.page;
+    notes.target = '_blank';
+    notes.rel = 'noopener';
+    notes.textContent = 'release notes';
+    elStatus.append(dl, ' · ', notes);
+    gearBtn.classList.add('has-update');
+    return;
+  }
+
+  gearBtn.classList.remove('has-update');
+  if (manual) {
+    elStatus.hidden = false;
+    elStatus.textContent = latest
+      ? `You're on the latest version (v${cur}).`
+      : 'Could not check GitHub for updates (offline?).';
+  } else {
+    elStatus.hidden = true;
+  }
+}
+
+async function checkForUpdates(force = false) {
+  let cache = null;
+  try {
+    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+      cache = await new Promise((resolve) => chrome.storage.local.get([UPDATE_CACHE_KEY], (r) => resolve(r && r[UPDATE_CACHE_KEY])));
+    }
+  } catch { /* ignore */ }
+
+  if (!force && cache && cache.checkedAt && Date.now() - cache.checkedAt < UPDATE_INTERVAL_MS) {
+    renderUpdateStatus(cache.latest, { manual: false });
+    return;
+  }
+
+  try {
+    const latest = await fetchLatestRelease();
+    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+      chrome.storage.local.set({ [UPDATE_CACHE_KEY]: { checkedAt: Date.now(), latest } });
+    }
+    renderUpdateStatus(latest, { manual: force });
+  } catch {
+    renderUpdateStatus(cache ? cache.latest : null, { manual: force });
+  }
+}
+
 /* ---------- boot ---------- */
 
 async function boot() {
@@ -490,6 +600,8 @@ async function boot() {
       versionLabel.textContent = 'v' + chrome.runtime.getManifest().version;
     }
   } catch { /* ignore */ }
+
+  checkForUpdates(false);
 }
 
 boot();
