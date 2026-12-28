@@ -34,6 +34,29 @@ site sits in each pane, switch layout, or turn on an optional prompt-broadcast b
 > to load from the command line:
 > `chrome --load-extension=/path/to/ai-panes`
 
+## Updating without losing your extension
+
+Unpacked extensions normally get an ID derived from their folder path, so extracting a new
+version into a *new* folder makes Chrome treat it as a **different extension** (new item, empty
+settings, old copy still listed).
+
+This extension pins its ID with a `key` in `manifest.json`, so its ID is always
+`mbajlplhbaphbemhhlimeledmklgcboo` no matter which folder you load it from. To update:
+
+1. Download the new release zip and unzip it.
+2. Either **replace the files inside your existing `ai-panes` folder** with the new ones,
+   or replace the folder itself with the new one.
+3. In `chrome://extensions`, click the ↻ **reload** icon on the AI Panes card.
+4. Open the AI Panes tab again.
+
+Your panes, layout, zoom and sizes are kept (settings live in Chrome's per-extension storage,
+keyed by that pinned ID). The gear-panel **Check for updates** link tells you when there is a
+new release.
+
+> One-time note: builds before 0.4.0 had no pinned key, so upgrading from them will show
+> AI Panes as a new extension once. Remove the old entry after loading 0.4.0; from then on
+> the ID is stable forever.
+
 ## How it works
 
 Most AI sites send `X-Frame-Options` / `Content-Security-Policy` headers that forbid being
