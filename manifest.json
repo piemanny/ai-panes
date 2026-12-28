@@ -1,0 +1,60 @@
+{
+  "manifest_version": 3,
+  "name": "AI Panes",
+  "version": "0.1.0",
+  "description": "Four AI chat sites side by side in one clean tab. Settings live behind a floating gear.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": ["declarativeNetRequest", "storage"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "AI Panes",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "declarative_net_request": {
+    "rule_resources": [
+      { "id": "header_rules", "enabled": true, "path": "rules.json" }
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://gemini.google.com/*",
+        "https://claude.ai/*",
+        "https://www.meta.ai/*",
+        "https://meta.ai/*",
+        "https://copilot.microsoft.com/*",
+        "https://grok.com/*",
+        "https://*.perplexity.ai/*",
+        "https://chat.deepseek.com/*",
+        "https://chat.qwen.ai/*",
+        "https://chat.mistral.ai/*",
+        "https://www.kimi.com/*",
+        "https://lmarena.ai/*",
+        "https://chat.two.ai/*",
+        "https://aistudio.google.com/*",
+        "https://manus.im/*",
+        "https://agent.minimax.io/*",
+        "https://yupp.ai/*",
+        "https://chat.z.ai/*",
+        "https://www.google.com/*"
+      ],
+      "js": ["content/bridge.js"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ]
+}

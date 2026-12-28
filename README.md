@@ -1,0 +1,60 @@
+# AI Panes
+
+Four AI chat sites side by side in **one clean tab** — no toolbars, no prompt bars, no menus.
+
+The only chrome in the main view is a floating gear in the corner. Click it to choose which
+site sits in each pane, switch layout, or turn on an optional prompt-broadcast bar.
+
+![screenshot](docs/screenshot.png)
+
+## What you get
+
+- **4 panes, defaults:** Claude · Copilot · Gemini · Meta AI
+- **Slim top chip per pane:** shows the site name; on hover it reveals *reload* and *open in new tab*
+- **Drag the dividers** between columns to resize them (sizes are remembered)
+- **Floating gear (bottom-right)** opens the settings drawer:
+  - per-pane site picker — 19 built-in sites or any **custom URL**
+  - layout: **1 × 4** columns or **2 × 2** grid
+  - **Prompt broadcast bar** (off by default) — type once, send to every pane; attach files too
+  - *Reload all panes* / *Reset to defaults*
+- **No account, no server, no analytics** — everything runs locally in the extension.
+
+## Install (unpacked, Chrome 137+)
+
+1. Open `chrome://extensions`
+2. Turn on **Developer mode** (top right)
+3. Click **Load unpacked** and choose this folder (the one containing `manifest.json`)
+4. Click the **AI Panes** toolbar icon → `main.html` opens in a new tab
+
+> Note: in Chrome stable 137+ the `--load-extension` command-line flag is ignored in branded
+> Chrome builds. Use **Load unpacked** above, or use Chrome for Testing / Chromium if you want
+> to load from the command line:
+> `chrome --load-extension=/path/to/ai-panes`
+
+## How it works
+
+Most AI sites send `X-Frame-Options` / `Content-Security-Policy` headers that forbid being
+embedded in an iframe. This extension uses Manifest V3's `declarativeNetRequest` to strip
+those headers on sub-frame responses (`rules.json`), so the official sites render normally
+inside four iframes of a single extension page — signed in with your normal browser session.
+
+Because the page is the extension's own origin, your existing cookies for those sites are
+used. Nothing is proxied and no passwords are ever touched.
+
+The optional prompt bar posts a `window.postMessage` to each iframe; a small content script
+(`content/bridge.js`) finds the chat input, types the text, and submits it.
+
+## Files
+
+```
+manifest.json          MV3 manifest
+rules.json             declarativeNetRequest header rules (the iframe-embedding trick)
+background.js          opens the panes tab on icon click
+main.html / styles.css / app.js   the 4-pane UI + settings drawer
+content/bridge.js      types/sends broadcast prompts into chat sites
+icons/                 extension icons
+```
+
+## License
+
+MIT
