@@ -31,6 +31,7 @@ function defaultState() {
     layout: 'columns',
     promptBar: false,
     sizes: [1, 1, 1, 1],
+    zoom: [1, 1, 1, 1],
   };
 }
 
@@ -66,11 +67,15 @@ function normalizeState(raw) {
   while (panes.length < 4) panes.push(base.panes[panes.length]);
   const sizes = Array.isArray(raw.sizes) && raw.sizes.length === 4 && raw.sizes.every((n) => typeof n === 'number' && n > 0)
     ? raw.sizes : [1, 1, 1, 1];
+  const zoom = Array.isArray(raw.zoom) && raw.zoom.length === 4
+    ? raw.zoom.map((n) => (typeof n === 'number' && n >= 0.5 && n <= 2 ? n : 1))
+    : [1, 1, 1, 1];
   return {
     panes: panes.map((p) => (p && p.id === 'custom' ? { id: 'custom', url: String(p.url || '') } : { id: p && SERVICES[p.id] ? p.id : 'claude' })),
     layout: raw.layout === 'grid' ? 'grid' : 'columns',
     promptBar: !!raw.promptBar,
     sizes,
+    zoom,
   };
 }
 
@@ -118,48 +123,21 @@ function el(tag, cls, html) {
   return n;
 }
 
-const ICON_RELOAD = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>';
-const ICON_POPOUT = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14 21 3"/></svg>';
-
 /* ---------- pane construction ---------- */
 
 function buildPane(slot) {
   const pane = el('section', 'pane');
   pane.dataset.slot = String(slot);
 
-  const head = el('div', 'pane-head');
-  const name = el('span', 'pane-name');
-  head.appendChild(name);
-
-  const actions = el('span', 'pane-actions');
-  const reloadBtn = el('button', 'chip-btn', ICON_RELOAD);
-  reloadBtn.type = 'button';
-  reloadBtn.dataset.act = 'reload';
-  reloadBtn.title = 'Reload pane';
-  const popoutBtn = el('button', 'chip-btn', ICON_POPOUT);
-  popoutBtn.type = 'button';
-  popoutBtn.dataset.act = 'popout';
-  popoutBtn.title = 'Open in new tab';
-  actions.append(reloadBtn, popoutBtn);
-  head.appendChild(actions);
+  const wrap = el('div', 'frame-wrap');
 
   const iframe = document.createElement('iframe');
   iframe.setAttribute('allow', 'clipboard-read; clipboard-write; microphone; camera; autoplay; fullscreen');
   iframe.setAttribute('allowfullscreen', '');
   iframe.title = '';
 
-  pane.append(head, iframe);
-
-  pane.addEventListener('click', (e) => {
-    const btn = e.target.closest && e.target.closest('.chip-btn');
-    if (!btn) return;
-    if (btn.dataset.act === 'reload') {
-      iframe.src = iframe.getAttribute('src') || iframe.src;
-    } else if (btn.dataset.act === 'popout') {
-      const url = iframe.getAttribute('src') || paneUrl(slot);
-      if (url) window.open(url, '_blank', 'noopener');
-    }
-  });
+  wrap.appendChild(iframe);
+  pane.appendChild(wrap);
 
   return pane;
 }
@@ -226,10 +204,8 @@ function applyPanes() {
     const pane = paneEls[i];
     const url = paneUrl(i);
     const key = url || `empty:${state.panes[i].id}`;
-    const nameEl = pane.querySelector('.pane-name');
     const iframe = pane.querySelector('iframe');
 
-    nameEl.textContent = paneName(i) || 'Choose a site';
     iframe.title = paneName(i) || 'AI pane';
 
     if (pane.dataset.key !== key) {
@@ -237,9 +213,23 @@ function applyPanes() {
       if (url) iframe.src = url;
       else iframe.src = 'about:blank';
     }
+    applyZoom(i);
   }
   applySizes();
   applyLayout();
+}
+
+function applyZoom(i) {
+  const pane = paneEls[i];
+  if (!pane) return;
+  const iframe = pane.querySelector('iframe');
+  const z = state.zoom[i] || 1;
+  // Scale the embedded page from the top-left corner (behaves like browser zoom:
+  // text reflows and grows). The layout box is divided by z first so that the
+  // scaled iframe still fills exactly 100% of its pane.
+  iframe.style.transform = z === 1 ? '' : `scale(${z})`;
+  iframe.style.width = `${100 / z}%`;
+  iframe.style.height = `${100 / z}%`;
 }
 
 function applySizes() {
@@ -259,9 +249,10 @@ function applyLayout() {
 function buildSlotSelects() {
   slotSelectsEl.innerHTML = '';
   for (let i = 0; i < 4; i++) {
-    const row = el('div', 'slot-row');
-    row.dataset.slot = String(i);
+    const block = el('div', 'slot-block');
+    block.dataset.slot = String(i);
 
+    const row = el('div', 'slot-row');
     const label = el('span', 'slot-label');
     label.textContent = `Pane ${i + 1}`;
 
@@ -282,9 +273,39 @@ function buildSlotSelects() {
     urlInput.placeholder = 'https://example.com/chat';
 
     row.append(label, select, urlInput);
-    slotSelectsEl.appendChild(row);
+
+    // zoom row: slider 50%..200%, value shown as %, double-click the % to reset to 100%
+    const zoomRow = el('div', 'zoom-row');
+    const zoomLabel = el('span', 'zoom-tag');
+    zoomLabel.textContent = 'Zoom';
+    const zoomRange = document.createElement('input');
+    zoomRange.type = 'range';
+    zoomRange.className = 'zoom-range';
+    zoomRange.min = '50';
+    zoomRange.max = '200';
+    zoomRange.step = '5';
+    zoomRange.title = 'Zoom for this pane';
+    const zoomVal = el('span', 'zoom-val');
+    zoomVal.title = 'Double-click to reset to 100%';
+    zoomRow.append(zoomLabel, zoomRange, zoomVal);
+
+    block.append(row, zoomRow);
+    slotSelectsEl.appendChild(block);
 
     syncSlotRow(i);
+
+    const setZoom = (percent, persist) => {
+      const z = Math.min(2, Math.max(0.5, percent / 100));
+      state.zoom[i] = z;
+      zoomRange.value = String(Math.round(z * 100));
+      zoomVal.textContent = `${Math.round(z * 100)}%`;
+      applyZoom(i);
+      if (persist) saveState();
+    };
+
+    zoomRange.addEventListener('input', () => setZoom(Number(zoomRange.value), false));
+    zoomRange.addEventListener('change', () => saveState());
+    zoomVal.addEventListener('dblclick', () => setZoom(100, true));
 
     select.addEventListener('change', () => {
       const v = select.value;
@@ -309,8 +330,9 @@ function buildSlotSelects() {
 }
 
 function syncSlotRow(i) {
-  const row = slotSelectsEl.querySelector(`.slot-row[data-slot="${i}"]`);
-  if (!row) return;
+  const block = slotSelectsEl.querySelector(`.slot-block[data-slot="${i}"]`);
+  if (!block) return;
+  const row = block.querySelector('.slot-row');
   const select = row.querySelector('select');
   const urlInput = row.querySelector('input[type="url"]');
   const p = state.panes[i];
@@ -323,6 +345,12 @@ function syncSlotRow(i) {
     row.classList.remove('custom');
     urlInput.value = '';
   }
+
+  const zoomRange = block.querySelector('.zoom-range');
+  const zoomVal = block.querySelector('.zoom-val');
+  const pct = Math.round((state.zoom[i] || 1) * 100);
+  if (zoomRange) zoomRange.value = String(pct);
+  if (zoomVal) zoomVal.textContent = `${pct}%`;
 }
 
 function syncPanel() {

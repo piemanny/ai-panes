@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AI Panes",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Four AI chat sites side by side in one clean tab. Settings live behind a floating gear.",
   "icons": {
     "16": "icons/icon16.png",

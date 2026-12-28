@@ -10,10 +10,11 @@ site sits in each pane, switch layout, or turn on an optional prompt-broadcast b
 ## What you get
 
 - **4 panes, defaults:** Claude · Copilot · Gemini · Meta AI
-- **Slim top chip per pane:** shows the site name; on hover it reveals *reload* and *open in new tab*
+- **Zero chrome per pane:** pure edge-to-edge iframes, no headers or bars
 - **Drag the dividers** between columns to resize them (sizes are remembered)
 - **Floating gear (bottom-right)** opens the settings drawer:
   - per-pane site picker — 19 built-in sites or any **custom URL**
+  - **per-pane zoom** — 50 %–200 % slider (double-click the % to reset to 100 %)
   - layout: **1 × 4** columns or **2 × 2** grid
   - **Prompt broadcast bar** (off by default) — type once, send to every pane; attach files too
   - *Reload all panes* / *Reset to defaults*
